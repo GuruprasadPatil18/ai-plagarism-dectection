@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Plagiarism Detector</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+               background-color: #f4f7f6; color: #333; max-width: 900px; margin: 20px auto; padding: 20px; }
+        h1, h2, h3 { color: #0056b3; }
+        h1 { text-align: center; }
+        textarea { width: 98%; height: 200px; padding: 10px; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; margin-bottom: 10px; }
+        .container { display: flex; justify-content: space-between; gap: 20px; }
+        .box { flex: 1; }
+        button { display: block; width: 100%; padding: 15px; font-size: 1.2rem; background-color: #007bff; color: white; 
+                 border: none; border-radius: 8px; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        .results { background-color: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-top: 30px; }
+        .score { font-size: 1.5rem; font-weight: bold; }
+        .score-literal { color: #d9534f; }
+        .score-semantic { color: #5cb85c; }
+        mark {
+            background-color: #fcf8e3; /* A light yellow */
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid #f0e0a5;
+        }
+        
+        /* NEW: Styles for the sensitivity dropdown */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            gap: 20px;
+        }
+        .controls label {
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .controls select {
+            padding: 10px;
+            font-size: 1rem;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            flex-grow: 1;
+        }
+        /* Make the button take up less space */
+        .controls button {
+            width: 30%;
+            margin-top: 0;
+        }
+
+    </style>
+</head>
+<body>
+    <h1>AI Plagiarism Detector</h1>
+    <p style="text-align:center;">Paste your "Source" text in the left box and the "Suspicious" text in the right box to find similarities.</p>
+    
+    <form method="POST" action="/">
+        <div class="container">
+            <div class="box">
+                <h2>Source Text</h2>
+                <textarea name="source_text" placeholder="Paste the original source text here...">{{ request.form['source_text'] }}</textarea>
+            </div>
+            <div class="box">
+                <h2>Suspicious Text</h2>
+                <textarea name="suspicious_text" placeholder="Paste the text you want to check here...">{{ request.form['suspicious_text'] }}</textarea>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <label for="sensitivity">Sensitivity:</label>
+            <select name="sensitivity" id="sensitivity">
+                <option value="high" {% if request.form['sensitivity'] == 'high' %}selected{% endif %}>
+                    High (Finds more - may have false positives)
+                </option>
+                <option value="medium" {% if request.form['sensitivity'] == 'medium' or not request.form['sensitivity'] %}selected{% endif %}>
+                    Medium (Balanced)
+                </option>
+                <option value="low" {% if request.form['sensitivity'] == 'low' %}selected{% endif %}>
+                    Low (Finds less - more confident matches)
+                </option>
+            </select>
+            <button type="submit">Check for Plagiarism</button>
+        </div>
+    </form>
+
+    {% if result %}
+        <div class="results">
+            <h2>Scan Results</h2>
+            <p>Sensitivity set to: <strong>{{ result.sensitivity_name }}</strong> (Threshold: {{ result.threshold }})</p>
+            <hr>
+            
+            <p class="score">
+                <strong>Literal (Copy-Paste) Score:</strong> 
+                <span class="score-literal">{{ "%.2f"|format(result.literal_score * 100) }}%</span>
+            </p>
+            <p>This score detects exact word-for-word copying. A high score means it's a direct copy.</p>
+            
+            <hr style="margin: 20px 0;">
+
+            <p class="score">
+                <strong>Semantic (Paraphrased) Score:</strong> 
+                <span class="score-semantic">{{ "%.2f"|format(result.semantic_score * 100) }}%</span>
+            </p>
+            <p>This score uses AI to understand meaning. A high score means the text is paraphrased.</p>
+            
+            <hr style="margin: 20px 0;">
+            <h3>Document Breakdown</h3>
+            <p>Sentences found to be semantically similar to the source are highlighted.</p>
+            <div style="background-color: #fafafa; border: 1px solid #eee; padding: 15px; border-radius: 8px; line-height: 1.6;">
+                {% for sentence in result.suspicious_sentences %}
+                    {% if sentence in result.plagiarized_sentences %}
+                        <mark>{{ sentence }}</mark>
+                    {% else %}
+                        <span>{{ sentence }} </span>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            </div>
+    {% endif %}
+</body>
+</html>
